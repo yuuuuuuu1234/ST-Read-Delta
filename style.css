@@ -1,0 +1,26 @@
+#st-rd-panel .rd-mode,
+#st-rd-panel .rd-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: .5em;
+    padding: .3em 0;
+}
+#st-rd-panel .rd-row {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr 1fr;
+    font-variant-numeric: tabular-nums;
+    font-size: .92em;
+}
+#st-rd-panel .rd-row span:nth-child(n+2) { text-align: right; }
+#st-rd-panel small, #st-rd-panel .rd-heading { opacity: .82; }
+#st-rd-panel small { display: block; line-height: 1.55; }
+#st-rd-panel .checkbox_label, #st-rd-panel details { margin-top: .75em; }
+#st-rd-panel summary { cursor: pointer; }
+#st-rd-panel details { overflow-wrap: anywhere; }
+#st-rd-panel a.menu_button { display: inline-block; width: auto; padding: .4em .7em; }
+#st-rd-panel [data-uninstall] { width: auto; margin: .6em 0 .35em; padding: .45em .75em; gap: .45em; }
+#st-rd-panel [data-uninstall]:disabled { opacity: .55; cursor: wait; }
+#st-rd-panel [data-result] { overflow-wrap: anywhere; }
+#st-rd-panel [data-delta-box] .rd-row span:first-child { white-space: nowrap; }
+#st-rd-panel .rd-reason { opacity: .75; font-size: .85em; margin: -.15em 0 .35em; }
