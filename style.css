@@ -1,26 +1,123 @@
-#st-rd-panel .rd-mode,
-#st-rd-panel .rd-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: .5em;
-    padding: .3em 0;
+/* 酒馆读取加速 · 面板样式
+ * 颜色全部取自酒馆主题变量，换主题会自动跟随。 */
+#st-rd-panel {
+    --rd-accent: var(--SmartThemeQuoteColor, #e18a24);
+    --rd-ok: #3fb27f;
+    --rd-warn: #d9a03a;
+    --rd-soft: rgba(127, 127, 127, .09);
+    --rd-softer: rgba(127, 127, 127, .16);
+    --rd-line: var(--SmartThemeBorderColor, rgba(127, 127, 127, .3));
+    --rd-radius: 10px;
 }
-#st-rd-panel .rd-row {
-    display: grid;
-    grid-template-columns: 1.1fr 1fr 1fr;
-    font-variant-numeric: tabular-nums;
-    font-size: .92em;
+@supports (color: color-mix(in srgb, red, blue)) {
+    #st-rd-panel {
+        --rd-soft: color-mix(in srgb, var(--SmartThemeBodyColor, #888) 7%, transparent);
+        --rd-softer: color-mix(in srgb, var(--SmartThemeBodyColor, #888) 13%, transparent);
+    }
 }
+#st-rd-panel [hidden] { display: none !important; }
+#st-rd-panel .rd-body { display: flex; flex-direction: column; gap: .6em; padding: .3em 0 .2em; }
+#st-rd-panel small, #st-rd-panel .rd-muted { display: block; opacity: .72; font-size: .86em; line-height: 1.55; }
+#st-rd-panel p { margin: .3em 0; line-height: 1.6; }
+
+/* ---- 顶部状态 ---- */
+#st-rd-panel .rd-hero { display: flex; align-items: center; justify-content: space-between; gap: .6em; }
+#st-rd-panel .rd-status {
+    display: inline-flex; align-items: center; gap: .5em;
+    padding: .3em .8em .3em .65em; border-radius: 999px; background: var(--rd-softer);
+}
+#st-rd-panel .rd-dot { width: .6em; height: .6em; border-radius: 50%; background: currentColor; opacity: .45; flex: none; }
+#st-rd-panel [data-state="ok"] .rd-dot { background: var(--rd-ok); opacity: 1; box-shadow: 0 0 0 3px rgba(63, 178, 127, .22); }
+#st-rd-panel [data-state="warn"] .rd-dot { background: var(--rd-warn); opacity: 1; box-shadow: 0 0 0 3px rgba(217, 160, 58, .22); }
+#st-rd-panel .rd-version { font-size: .8em; opacity: .6; font-variant-numeric: tabular-nums; }
+
+/* ---- 数字卡片 ---- */
+#st-rd-panel .rd-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.8em, 1fr)); gap: .5em; }
+#st-rd-panel .rd-stat {
+    display: flex; flex-direction: column; gap: .15em; min-width: 0;
+    padding: .6em .75em; border-radius: var(--rd-radius); background: var(--rd-soft);
+}
+#st-rd-panel .rd-stat span { font-size: .78em; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#st-rd-panel .rd-stat b { font-size: 1.25em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---- 卡片 ---- */
+#st-rd-panel .rd-card { padding: .65em .8em; border-radius: var(--rd-radius); background: var(--rd-soft); }
+#st-rd-panel .rd-card-title { display: flex; align-items: center; gap: .5em; font-weight: 600; margin-bottom: .3em; }
+#st-rd-panel .rd-card-title i, #st-rd-panel .rd-fold > summary i { color: var(--rd-accent); width: 1.1em; text-align: center; }
+#st-rd-panel .rd-card .checkbox_label { margin: .15em 0; }
+
+/* ---- 折叠卡片 ---- */
+#st-rd-panel .rd-fold { padding: 0; overflow: hidden; }
+#st-rd-panel .rd-fold > summary {
+    display: flex; align-items: center; gap: .5em; padding: .65em .8em;
+    cursor: pointer; list-style: none; font-weight: 600; user-select: none;
+}
+#st-rd-panel .rd-fold > summary::-webkit-details-marker { display: none; }
+#st-rd-panel .rd-fold > summary span { font-weight: normal; font-size: .85em; opacity: .65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#st-rd-panel .rd-fold > summary::after {
+    content: '\f078'; font-family: 'Font Awesome 6 Free'; font-weight: 900; font-size: .75em;
+    margin-left: auto; opacity: .55; transition: transform .2s;
+}
+#st-rd-panel .rd-fold[open] > summary::after { transform: rotate(180deg); }
+#st-rd-panel .rd-fold[open] > summary { border-bottom: 1px solid var(--rd-line); }
+#st-rd-panel .rd-fold > :not(summary) { margin-left: .8em; margin-right: .8em; }
+#st-rd-panel .rd-fold > :nth-child(2) { margin-top: .6em; }
+#st-rd-panel .rd-fold > :last-child { margin-bottom: .75em; }
+#st-rd-panel summary:focus:not(:focus-visible) { outline: none; }
+
+/* ---- 表格行 ---- */
+#st-rd-panel .rd-mode { display: flex; justify-content: space-between; align-items: baseline; gap: .5em; padding: .25em 0; }
+#st-rd-panel .rd-row {
+    display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: .5em; align-items: baseline;
+    padding: .28em 0; font-size: .92em; font-variant-numeric: tabular-nums;
+}
+#st-rd-panel .rd-row + .rd-row { border-top: 1px dashed var(--rd-softer); }
 #st-rd-panel .rd-row span:nth-child(n+2) { text-align: right; }
-#st-rd-panel small, #st-rd-panel .rd-heading { opacity: .82; }
-#st-rd-panel small { display: block; line-height: 1.55; }
-#st-rd-panel .checkbox_label, #st-rd-panel details { margin-top: .75em; }
-#st-rd-panel summary { cursor: pointer; }
-#st-rd-panel details { overflow-wrap: anywhere; }
-#st-rd-panel a.menu_button { display: inline-block; width: auto; padding: .4em .7em; }
-#st-rd-panel [data-uninstall] { width: auto; margin: .6em 0 .35em; padding: .45em .75em; gap: .45em; }
-#st-rd-panel [data-uninstall]:disabled { opacity: .55; cursor: wait; }
+#st-rd-panel .rd-row span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#st-rd-panel .rd-heading { font-size: .78em; opacity: .6; padding-bottom: .1em; }
+#st-rd-panel .rd-heading + * .rd-row:first-child, #st-rd-panel .rd-heading + .rd-row { border-top: none; }
+#st-rd-panel .rd-reason { opacity: .68; font-size: .82em; margin: 0 0 .3em; }
+#st-rd-panel [data-deltas] > div + div { border-top: 1px dashed var(--rd-softer); }
+#st-rd-panel .rd-health-row { grid-template-columns: 1fr auto; }
+
+/* ---- 测速 ---- */
+#st-rd-panel .rd-phase {
+    display: grid; grid-template-columns: minmax(7em, max-content) 1fr auto; align-items: center; gap: .6em;
+    padding: .22em 0; font-size: .9em; font-variant-numeric: tabular-nums;
+}
+#st-rd-panel .rd-bar { height: .5em; border-radius: 999px; background: var(--rd-softer); overflow: hidden; }
+#st-rd-panel .rd-bar i { display: block; height: 100%; border-radius: 999px; background: var(--rd-accent); opacity: .85; }
+#st-rd-panel [data-speed-summary] {
+    margin: .45em 0; padding: .45em .6em; border-radius: 8px; background: var(--rd-softer); font-size: .86em; opacity: .9;
+}
+#st-rd-panel [data-speed-summary]:empty { display: none; }
+#st-rd-panel [data-speed-list] { margin-top: .3em; }
+#st-rd-panel [data-health] { margin-top: .5em; }
+#st-rd-panel [data-health] > .rd-mode { margin-top: .5em; border-bottom: 1px solid var(--rd-line); }
+
+/* ---- 按钮与代码 ---- */
+/* 酒馆默认 .menu_button 宽度为 min-content，中文会被挤成一字一行。 */
+#st-rd-panel .menu_button { width: max-content; max-width: 100%; white-space: nowrap; padding: .45em .9em; margin: 0; border-radius: 8px; }
+#st-rd-panel a.menu_button { display: inline-flex; text-decoration: none; }
+#st-rd-panel .rd-buttons { display: flex; flex-wrap: wrap; gap: .5em; margin: .5em 0; }
+#st-rd-panel .rd-cmd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .86em;
+    white-space: pre-wrap; word-break: break-all; line-height: 1.5;
+    margin: .5em 0; padding: .6em .75em; border-radius: 8px;
+    background: var(--rd-softer); border-left: 3px solid var(--rd-accent); user-select: all;
+}
+#st-rd-panel .rd-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em;
+    padding: .05em .35em; border-radius: 4px; background: var(--rd-softer); white-space: nowrap;
+}
+
+/* ---- 底部 ---- */
+#st-rd-panel .rd-footer { display: flex; flex-direction: column; gap: .35em; padding-top: .2em; }
+#st-rd-panel [data-uninstall] { gap: .45em; opacity: .85; }
+#st-rd-panel [data-uninstall]:hover { opacity: 1; }
+#st-rd-panel [data-uninstall]:disabled { opacity: .5; cursor: wait; }
 #st-rd-panel [data-result] { overflow-wrap: anywhere; }
-#st-rd-panel [data-delta-box] .rd-row span:first-child { white-space: nowrap; }
-#st-rd-panel .rd-reason { opacity: .75; font-size: .85em; margin: -.15em 0 .35em; }
+#st-rd-panel .rd-total { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5em, 1fr)); gap: .4em; margin-top: .45em; }
+#st-rd-panel .rd-total > div { display: flex; flex-direction: column; padding: .4em .55em; border-radius: 8px; background: var(--rd-softer); }
+#st-rd-panel .rd-total span { font-size: .75em; opacity: .65; }
+#st-rd-panel .rd-total b { font-variant-numeric: tabular-nums; white-space: nowrap; }

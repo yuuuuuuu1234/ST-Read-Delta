@@ -1,5 +1,5 @@
 /**
- * ST Read Delta 1.3.1 · SillyTavern 服务端插件
+ * ST Read Delta 1.4.0 · SillyTavern 服务端插件
  * 仅将此文件放进 SillyTavern/plugins/，将 config.yaml 中的
  * enableServerPlugins 设为 true，重启酒馆并刷新首页。无需安装 npm 包。
  * 请勿同时安装文件夹版。首次完整下载后生效，HTTP 与 HTTPS 均可使用。
@@ -12,13 +12,13 @@
  * 约 2.5 倍的快照内存。chatLimitMB：单个聊天上限（默认 60），聊天总预算为其 2 倍。
  */
 import { channel } from 'node:diagnostics_channel';
-import { readFile, readFileSync, unlinkSync } from 'node:fs';
+import { readFile, readFileSync, readdirSync, statSync, unlinkSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import * as zlib from 'node:zlib';
 
-const VERSION = '1.3.1';
+const VERSION = '1.4.0';
 const MiB = 1024 * 1024;
 
 // ---------------------------------------------------------------------------
@@ -268,9 +268,49 @@ const pluginFile = fileURLToPath(import.meta.url);
 const originalFile = readFileSync(pluginFile);
 const standardInstall = pluginFile === resolve('plugins', 'st-read-delta.mjs');
 
+// ---------------------------------------------------------------------------
+// Early client source. From 1.4.0 the browser side lives in the frontend
+// extension as early-client.js, so most improvements ship as a frontend
+// update. The copy embedded below is only a fallback for users whose
+// extension is missing or older. Each user gets the client from their own
+// extension folder; global extensions are checked next.
+// ---------------------------------------------------------------------------
+const PROTOCOL = 1;
+const CLIENT_MARK = 'ST Read Delta early client';
+const clientCache = new Map();
+function readClient(file) {
+    let stat;
+    try { stat = statSync(file); } catch { return null; }
+    const cached = clientCache.get(file);
+    if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached.text;
+    let text = null;
+    try {
+        const raw = readFileSync(file, 'utf8');
+        const head = raw.slice(0, 400);
+        if (head.includes(CLIENT_MARK) && head.includes('protocol ' + PROTOCOL) && raw.length < 512 * 1024) text = raw;
+    } catch { /* unreadable */ }
+    clientCache.set(file, { mtimeMs: stat.mtimeMs, size: stat.size, text });
+    return text;
+}
+function findExtensionClient(req) {
+    const dirs = [req.user?.directories?.extensions, resolve('public/scripts/extensions/third-party')].filter(Boolean);
+    for (const dir of dirs) {
+        let names;
+        try { names = readdirSync(dir); } catch { continue; }
+        for (const name of names) {
+            const text = readClient(join(dir, name, 'early-client.js'));
+            if (text) return text;
+        }
+    }
+    return null;
+}
+function scriptTag(source, code) {
+    return '<script id="st-read-delta" data-source="' + source + '">\n' + code.replace(/<\/script/gi, '<\\/script') + '\n</script>\n';
+}
+
 // The host serves the home page through sendFile after its redirect checks.
 // Modify only this response. The file and any existing bridge stay intact.
-function attachHome(res, sendFile, script) {
+function attachHome(req, res, sendFile, fallback) {
     res.sendFile = function (file, options, callback) {
         if (file !== 'index.html' || !options?.root || callback) {
             return sendFile.apply(this, arguments);
@@ -283,6 +323,8 @@ function attachHome(res, sendFile, script) {
             }
             const marker = /<script\b|<\/head\s*>/i;
             if (!marker.test(html)) return original();
+            const fromExtension = findExtensionClient(req);
+            const script = fromExtension ? scriptTag('extension', fromExtension) : scriptTag('server', fallback);
             res.set('Cache-Control', 'private, no-cache');
             res.type('html').send(html.replace(marker, tag => script + tag));
         });
@@ -299,12 +341,11 @@ function snapshotUsage() {
 export async function init(router) {
     if (observer) return;
     loadConfig();
-    const source = '(function () {\n' + crc32.toString() + '\n(' + browserClient.toString() + ')();\n})();';
-    const script = '<script id="st-read-delta">\n' + source + '\n</script>\n';
+    const fallback = '(function () {\n' + crc32.toString() + '\n(' + browserClient.toString() + ')();\n})();';
     const apps = new WeakMap();
     let attached = false;
     router.get('/status', (req, res) => res.set('Cache-Control', 'no-store').json({
-        id: info.id, version: VERSION, attached: attached && !!observer, installed: !!observer,
+        id: info.id, version: VERSION, protocol: PROTOCOL, attached: attached && !!observer, installed: !!observer,
         canUninstall: standardInstall && !!req.user.profile.admin,
         limits: { settingsMB: maxBody.settings / MiB, chatMB: maxBody.chat / MiB },
         stats: req.user.profile.admin ? { ...stats, memory: snapshotUsage() } : undefined,
@@ -346,7 +387,7 @@ export async function init(router) {
             apps.set(server, app);
             attached = true;
         }
-        if (home) attachHome(res, app.response.sendFile, script);
+        if (home) attachHome(req, res, app.response.sendFile, fallback);
         else attachDelta(req, res, app.response.send, path, kind);
     };
     start.subscribe(observer);
@@ -387,7 +428,60 @@ function browserClient() {
     const dbName = 'st-read-delta';
     const store = 'bases';
     const warn = error => console.warn('[read-delta]', error?.message || error);
-    const state = window.stReadDelta = { version: '1.3.1', storage: 'indexeddb', active: true, entries: [], retries: 0 };
+    const state = window.stReadDelta = { version: '1.4.0', storage: 'indexeddb', active: true, entries: [], retries: 0, bypass: false };
+    // SillyTavern activates extensions one after another and logs each start.
+    // Recording those moments shows how long each extension takes to load.
+    state.extTimes = [];
+    try {
+        const debug = console.debug;
+        console.debug = function (...args) {
+            if (args[0] === 'Activating extension' && state.extTimes.length < 500) {
+                state.extTimes.push([String(args[1]), performance.now()]);
+            }
+            return debug.apply(this, args);
+        };
+    } catch { /* leave console alone */ }
+    // SillyTavern makes 300+ requests on startup; keep timing data for all of them.
+    try { performance.setResourceTimingBufferSize(3000); } catch { /* unsupported */ }
+    // Speed test baseline: one page load with no acceleration at all.
+    try {
+        if (localStorage.getItem('st-read-delta.bypass-next')) {
+            localStorage.removeItem('st-read-delta.bypass-next');
+            state.bypass = true;
+            state.active = false;
+        }
+    } catch { /* storage unavailable */ }
+    // Parallel preload: ask the browser to start every program file that the
+    // last visit needed right now, instead of discovering them one import at a
+    // time. Uses the normal HTTP cache, so nothing extra is stored and files
+    // are still revalidated as usual.
+    state.preloaded = 0;
+    try {
+        const list = state.active && localStorage.getItem('st-read-delta.preload-pref') !== 'off'
+            ? JSON.parse(localStorage.getItem('st-read-delta.preload') || '[]') : [];
+        if (Array.isArray(list) && list.length) {
+            const head = document.head || document.documentElement;
+            const frag = document.createDocumentFragment();
+            for (const item of list.slice(0, 1200)) {
+                if (!Array.isArray(item) || typeof item[0] !== 'string' || !item[0].startsWith('/')) continue;
+                const link = document.createElement('link');
+                if (item[1] === 's') {
+                    link.rel = 'preload';
+                    link.as = 'style';
+                } else if (item[1] === 'f') {
+                    link.rel = 'preload';
+                    link.as = 'fetch';
+                    link.crossOrigin = 'anonymous';
+                } else {
+                    link.rel = 'modulepreload';
+                }
+                link.href = item[0];
+                frag.append(link);
+                state.preloaded++;
+            }
+            head.append(frag);
+        }
+    } catch { /* preload is only a hint */ }
     let pendingSettings;
     let chatsInFlight = 0;
     let dbPromise;
